@@ -1,0 +1,5 @@
+patient_id,name,dob,gender,note_type,note_text,date
+MRN-00123,Maria Gonzalez,1985-03-12,F,lab_result,"Lipid panel: LDL 145 (high), HDL 42, Triglycerides 180",2025-01-25
+MRN-00999,Robert Smith,1990-07-22,Male,imaging_note,"MRI brain: no acute abnormality",2025/04/01
+MRN-00456,James Patel,11-02-1979,M,lab_result,"BMP: Glucose 210 (high), Creatinine 1.1",02-15-2025
+MRN-00123,Maria Gonzalez,1985-03-12,F,discharge_summary,,2025-01-16

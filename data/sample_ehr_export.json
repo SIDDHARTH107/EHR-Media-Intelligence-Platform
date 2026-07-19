@@ -1,0 +1,42 @@
+[
+  {
+    "patient_id": "MRN-00123",
+    "first_name": "Maria",
+    "last_name": "Gonzalez",
+    "dob": "1985-03-12",
+    "gender": "F",
+    "document_type": "discharge_summary",
+    "content": "Patient presented with chest pain, ruled out MI. Discharged with follow-up in 2 weeks.",
+    "record_date": "2025-01-15"
+  },
+  {
+    "patient_id": "mrn00123",
+    "first_name": "Maria",
+    "last_name": "Gonzalez",
+    "dob": "03/12/1985",
+    "gender": "Female",
+    "document_type": "lab_result",
+    "content": "CBC: WBC 11.2 (high), Hgb 13.1, Platelets 250.",
+    "record_date": "01/20/2025"
+  },
+  {
+    "patient_id": "MRN-00456",
+    "first_name": "James",
+    "last_name": "",
+    "dob": "1979-11-02",
+    "gender": "M",
+    "document_type": "imaging_note",
+    "content": "Chest X-ray shows mild cardiomegaly, no acute infiltrate.",
+    "record_date": "2025-02-01"
+  },
+  {
+    "patient_id": "MRN-00789",
+    "first_name": "Wei",
+    "last_name": "Chen",
+    "dob": null,
+    "gender": "M",
+    "document_type": "discharge_summary",
+    "content": "Admitted for pneumonia, treated with IV antibiotics, discharged stable.",
+    "record_date": "2025-03-10"
+  }
+]
