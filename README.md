@@ -60,7 +60,7 @@ python -m scripts.build_index
 
 This ingests the sample data in `data/`, builds FHIR bundles, generates AI
 summaries (cached in SQLite), and builds the semantic search index. Re-running
-this is safe — it reuses cached summaries and only regenerates when patient
+this is safe it reuses cached summaries and only regenerates when patient
 data actually changes.
 
 ### 5. Start the backend API
@@ -75,7 +75,7 @@ Interactive API docs available at http://127.0.0.1:8000/docs
 
 Open `frontend/index.html` directly in your browser (or serve it with the
 VS Code "Live Server" extension). It calls the backend at
-http://127.0.0.1:8000 — make sure the backend from step 5 is running first.
+http://127.0.0.1:8000 make sure the backend from step 5 is running first.
 
 ### 7. Run tests
 
@@ -106,7 +106,7 @@ tests/            # pytest suite covering all tasks
 
 - Deterministic FHIR resource IDs: resource IDs are derived via uuid5(seed)
   rather than random UUIDs, so re-running the pipeline on unchanged data
-  produces identical bundles — safe for repeated runs.
+  produces identical bundles safe for repeated runs.
 - Conservative deduplication: records are only merged when MRN, document
   type, date, and content all match exactly. This avoids silently discarding
   documents that happen to share a patient and date but differ in content.
@@ -117,13 +117,13 @@ tests/            # pytest suite covering all tasks
   configured for cosine distance (rather than default L2), giving relevance
   scores that map cleanly to a 0–1 range for the UI.
 - AI Summary as its own searchable chunk: alongside raw document text, each
-  patient's AI-generated summary is embedded and indexed separately — this
+  patient's AI-generated summary is embedded and indexed separately this
   lets a clinician's query match the interpreted clinical picture, not just
   literal document wording.
 
 ## What I'd Improve With More Time
 
-- Add authentication/authorization before this ever touched real patient data.
+- Add authentication/authorization before this ever touches real patient data.
 - Batch embedding generation instead of one-at-a-time, for larger datasets.
 - Add a proper migration/versioning system for the SQLite schema.
 - Expand the FHIR resource types mapped (e.g. Observation, Encounter) for
