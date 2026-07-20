@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EHR Media Intelligence Platform</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+<header class="bg-slate-900 text-white px-6 py-4 shadow-md">
+  <h1 class="text-xl font-semibold">EHR Media Intelligence Platform</h1>
+  <p class="text-slate-300 text-sm">Semantic search across patient documents, labs, and imaging</p>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 py-6">
+
+  <!-- Search bar + filters -->
+  <section class="bg-white rounded-lg shadow p-4 mb-6" aria-label="Search controls">
+    <form id="search-form" class="flex flex-col gap-3">
+      <div class="flex gap-2">
+        <label for="query-input" class="sr-only">Search patient records</label>
+        <input
+          id="query-input"
+          type="text"
+          placeholder="Search records, e.g. 'chest pain' or 'elevated glucose'"
+          class="flex-1 border border-slate-300 rounded-md px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          autocomplete="off"
+        />
+        <button
+          type="submit"
+          class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-md font-medium focus:outline-none focus:ring-2 focus:ring-blue-800"
+        >
+          Search
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-3 items-center text-sm">
+        <label for="resource-type-filter" class="text-slate-600">Resource type:</label>
+        <select id="resource-type-filter" class="border border-slate-300 rounded-md px-2 py-1">
+          <option value="">All types</option>
+          <option value="Discharge summary">Discharge summary</option>
+          <option value="Lab Result">Lab Result</option>
+          <option value="Imaging narrative">Imaging narrative</option>
+          <option value="AI Summary">AI Summary</option>
+        </select>
+
+        <label for="date-from" class="text-slate-600 ml-2">From:</label>
+        <input id="date-from" type="date" class="border border-slate-300 rounded-md px-2 py-1" />
+
+        <label for="date-to" class="text-slate-600">To:</label>
+        <input id="date-to" type="date" class="border border-slate-300 rounded-md px-2 py-1" />
+      </div>
+    </form>
+  </section>
+
+  <!-- Status / loading / empty states -->
+  <div id="status-message" class="text-slate-500 text-sm mb-4" role="status" aria-live="polite"></div>
+
+  <!-- Results -->
+  <section id="results-container" class="grid gap-4" aria-label="Search results"></section>
+
+</main>
+
+<!-- Patient detail modal -->
+<div
+  id="detail-modal"
+  class="fixed inset-0 bg-black/50 hidden items-center justify-center px-4 z-50"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-title"
+>
+  <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 relative">
+    <button
+      id="modal-close-btn"
+      class="absolute top-3 right-3 text-slate-500 hover:text-slate-800 text-xl leading-none focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
+      aria-label="Close patient detail"
+    >
+      &times;
+    </button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+const API_BASE = "http://127.0.0.1:8000";
+
+const searchForm = document.getElementById("search-form");
+const queryInput = document.getElementById("query-input");
+const resourceTypeFilter = document.getElementById("resource-type-filter");
+const dateFromInput = document.getElementById("date-from");
+const dateToInput = document.getElementById("date-to");
+const resultsContainer = document.getElementById("results-container");
+const statusMessage = document.getElementById("status-message");
+
+const detailModal = document.getElementById("detail-modal");
+const modalContent = document.getElementById("modal-content");
+const modalCloseBtn = document.getElementById("modal-close-btn");
+
+function badgeColor(resourceType) {
+  const colors = {
+    "Discharge summary": "bg-purple-100 text-purple-800",
+    "Lab Result": "bg-green-100 text-green-800",
+    "Imaging narrative": "bg-orange-100 text-orange-800",
+    "AI Summary": "bg-blue-100 text-blue-800",
+  };
+  return colors[resourceType] || "bg-slate-100 text-slate-800";
+}
+
+function renderResults(results) {
+  resultsContainer.innerHTML = "";
+
+  if (results.length === 0) {
+    statusMessage.textContent = "No matching records found. Try a different search term.";
+    return;
+  }
+
+  statusMessage.textContent = `${results.length} result${results.length === 1 ? "" : "s"} found.`;
+
+  results.forEach((r) => {
+    const card = document.createElement("article");
+    card.className =
+      "bg-white rounded-lg shadow p-4 hover:shadow-md transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `View details for ${r.patient_name}, ${r.resource_type}`);
+
+    card.innerHTML = `
+      <div class="flex justify-between items-start mb-2">
+        <div>
+          <h3 class="font-semibold text-slate-900">${r.patient_name}</h3>
+          <p class="text-xs text-slate-500">${r.mrn}${r.date ? " · " + r.date : ""}</p>
+        </div>
+        <span class="text-xs px-2 py-1 rounded-full font-medium ${badgeColor(r.resource_type)}">
+          ${r.resource_type}
+        </span>
+      </div>
+      <p class="text-sm text-slate-700 mb-2">${r.snippet}</p>
+      <div class="flex items-center gap-2">
+        <div class="flex-1 bg-slate-100 rounded-full h-1.5">
+          <div class="bg-blue-600 h-1.5 rounded-full" style="width: ${Math.round(r.relevance_score * 100)}%"></div>
+        </div>
+        <span class="text-xs text-slate-500 whitespace-nowrap">${Math.round(r.relevance_score * 100)}% match</span>
+      </div>
+    `;
+
+    const openDetail = () => openPatientDetail(r.mrn);
+    card.addEventListener("click", openDetail);
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openDetail();
+      }
+    });
+
+    resultsContainer.appendChild(card);
+  });
+}
+
+async function runSearch() {
+  const query = queryInput.value.trim();
+  if (!query) {
+    statusMessage.textContent = "Enter a search term to begin.";
+    resultsContainer.innerHTML = "";
+    return;
+  }
+
+  statusMessage.textContent = "Searching…";
+  resultsContainer.innerHTML = "";
+
+  const payload = {
+    query,
+    top_k: 5,
+    resource_type: resourceTypeFilter.value || null,
+    date_from: dateFromInput.value || null,
+    date_to: dateToInput.value || null,
+  };
+
+  try {
+    const res = await fetch(`${API_BASE}/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Server responded with ${res.status}`);
+    }
+
+    const results = await res.json();
+    renderResults(results);
+  } catch (err) {
+    statusMessage.textContent = `Search failed: ${err.message}. Is the backend running at ${API_BASE}?`;
+  }
+}
+
+async function openPatientDetail(mrn) {
+  modalContent.innerHTML = `<p class="text-slate-500">Loading patient summary…</p>`;
+  detailModal.classList.remove("hidden");
+  detailModal.classList.add("flex");
+  modalCloseBtn.focus();
+
+  try {
+    const res = await fetch(`${API_BASE}/patients/${encodeURIComponent(mrn)}/summary`);
+    if (!res.ok) throw new Error(`Server responded with ${res.status}`);
+    const data = await res.json();
+
+    if (data.error) {
+      modalContent.innerHTML = `<p class="text-red-600">${data.error}</p>`;
+      return;
+    }
+
+    const s = data.summary;
+    const diagnosesList = (s.key_diagnoses || []).map((d) => `<li>${d}</li>`).join("") || "<li>None reported</li>";
+    const mediaList = (s.recent_media_records || []).map((m) => `<li>${m}</li>`).join("") || "<li>None</li>";
+    const anomaliesList = (s.flagged_anomalies || []).map((a) => `<li>${a}</li>`).join("") || "<li>None flagged</li>";
+    const linkedList = (data.linked_resources || [])
+      .map((res) => `<li>${res.resource_type} — ${res.date || "no date"}</li>`)
+      .join("") || "<li>None</li>";
+
+    modalContent.innerHTML = `
+      <h2 id="modal-title" class="text-lg font-semibold text-slate-900 mb-1">${mrn}</h2>
+      <p class="text-sm text-slate-500 mb-4">${s.chief_concern || ""}</p>
+
+      <div class="mb-4">
+        <h3 class="font-medium text-slate-800 mb-1">Summary</h3>
+        <p class="text-sm text-slate-700">${s.summary_text || ""}</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 text-sm">
+        <div>
+          <h3 class="font-medium text-slate-800 mb-1">Key Diagnoses</h3>
+          <ul class="list-disc list-inside text-slate-700">${diagnosesList}</ul>
+        </div>
+        <div>
+          <h3 class="font-medium text-slate-800 mb-1">Recent Media Records</h3>
+          <ul class="list-disc list-inside text-slate-700">${mediaList}</ul>
+        </div>
+        <div>
+          <h3 class="font-medium text-slate-800 mb-1">Flagged Anomalies</h3>
+          <ul class="list-disc list-inside text-slate-700">${anomaliesList}</ul>
+        </div>
+        <div>
+          <h3 class="font-medium text-slate-800 mb-1">Linked FHIR Resources</h3>
+          <ul class="list-disc list-inside text-slate-700">${linkedList}</ul>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-400 border-t pt-2">${s.disclaimer || ""}</p>
+    `;
+  } catch (err) {
+    modalContent.innerHTML = `<p class="text-red-600">Failed to load summary: ${err.message}</p>`;
+  }
+}
+
+function closeModal() {
+  detailModal.classList.add("hidden");
+  detailModal.classList.remove("flex");
+}
+
+modalCloseBtn.addEventListener("click", closeModal);
+detailModal.addEventListener("click", (e) => {
+  if (e.target === detailModal) closeModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !detailModal.classList.contains("hidden")) closeModal();
+});
+
+searchForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  runSearch();
+});
+
+statusMessage.textContent = "Enter a search term to begin.";
+</script>
+
+</body>
+</html>
